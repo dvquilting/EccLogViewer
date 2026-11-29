@@ -2,7 +2,8 @@
 ; Build with build-installer.bat (or: ISCC.exe installer\EccLogViewer.iss).
 
 #define AppName      "ECC Memory Error Log Viewer"
-#define AppVersion   "1.0.0"
+; Keep AppVersion in sync with project(VERSION) in CMakeLists.txt
+#define AppVersion   "1.1.0"
 #define AppPublisher "dvquilting"
 #define AppURL       "https://github.com/dvquilting/EccLogViewer"
 #define AppExe       "EccLogViewer.exe"
@@ -44,8 +45,15 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\EccLogViewer.exe"; DestDir: "{app}"; Flags: ignoreversion
+; build\deploy is produced by build-windows.bat (the exe plus the Qt runtime from windeployqt)
+Source: "..\build\deploy\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; Remove Qt plugin folders from a previous install so upgrades don't leave stale DLLs
+Type: filesandordirs; Name: "{app}\platforms"
+Type: filesandordirs; Name: "{app}\styles"
+Type: filesandordirs; Name: "{app}\sqldrivers"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ECC Memory Error Log Viewer
+GenericName=Memory Error Viewer
+Comment=Browse RAM ECC errors reported by the kernel (EDAC / rasdaemon)
+Exec=EccLogViewer
+Icon=io.github.dvquilting.EccLogViewer
+Terminal=false
+Categories=System;Monitor;
+Keywords=ECC;RAM;memory;EDAC;rasdaemon;hardware;

@@ -5,3 +5,5 @@
 *.pdb
 *.ilk
 installer/Output/
+build/
+build-linux/
