@@ -1,0 +1,6 @@
+1764318000.123456 testhost kernel: EDAC MC0: 1 CE on mc#0csrow#0channel#1 (csrow:0 channel:1 page:0x113a76 offset:0xb40 grain:64 syndrome:0x52b0)
+1764318100.000001 testhost kernel: EDAC MC0: 1 CE Cannot decode normalized address on mc#0csrow#2channel#0 (csrow:2 channel:0 page:0x0 offset:0x0 grain:64 syndrome:0x1234)
+2026-11-20T08:15:00+0000 testhost kernel: EDAC MC0: 3 CE on DIMM_A1 (channel:0 slot:0 page:0x62c22 offset:0x180 grain:8 syndrome:0xfe59)
+[Sat Nov 21 09:00:00 2026] EDAC MC1: 1 UE on mc#1csrow#1channel#0 (csrow:1 channel:0 page:0x1000 offset:0x0 grain:64 syndrome:0x0)
+Nov 22 10:00:00 testhost kernel: EDAC MC0: 1 CE on unknown memory (page:0x0 offset:0x0 grain:0 syndrome:0x0 - no information available)
+Nov 22 10:00:01 testhost kernel: some unrelated kernel line

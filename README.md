@@ -4,6 +4,22 @@ A desktop app for Windows and Linux for browsing RAM ECC errors (and other
 machine-check / hardware errors) that the operating system has logged. It is
 built with C++17 and Qt 6 Widgets.
 
+## Download
+
+From the [latest release](https://github.com/dvquilting/EccLogViewer/releases/latest):
+
+- **Windows:** `EccLogViewer-Setup-<version>.exe`, a regular installer (64-bit Windows 10 or later).
+- **Linux:** `EccLogViewer-<version>-x86_64.AppImage`, which runs on most x86-64
+  distributions from 2022 onward (glibc 2.35+). Make it executable and run it:
+
+  ```
+  chmod +x EccLogViewer-*-x86_64.AppImage
+  ./EccLogViewer-*-x86_64.AppImage
+  ```
+
+  If it complains about FUSE, install `libfuse2` (Ubuntu 24.04+: `libfuse2t64`), or run
+  it with `--appimage-extract-and-run`.
+
 ## What it reads
 
 **Windows:** `Microsoft-Windows-WHEA-Logger` events from the System event log
@@ -70,6 +86,12 @@ sudo cmake --install build-linux      # optional: installs the binary, desktop e
 
 When changing the version number, update both `CMakeLists.txt` and
 `installer/EccLogViewer.iss`.
+
+**Releases:** publishing a GitHub release runs `.github/workflows/appimage.yml`,
+which builds the Linux AppImage with Qt 6.8, smoke-tests it against
+`tests/` sample data (including starting the GUI under Xvfb), and attaches it to
+the release. The Windows installer is built locally with `build-installer.bat`
+and uploaded by hand.
 
 ## Caveats
 

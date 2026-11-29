@@ -1,0 +1,116 @@
+# Builds a Linux AppImage, smoke-tests it, and attaches it to the release.
+#
+# - Publishing a GitHub release builds the AppImage from that tag and uploads it.
+# - Running the workflow by hand ("Run workflow") builds from the chosen branch;
+#   enter an existing release tag to build that tag and attach the AppImage to it,
+#   or leave it empty to only produce a downloadable workflow artifact.
+name: Linux AppImage
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and attach the AppImage to (empty = build only)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    # Build on the oldest supported runner so the AppImage runs on older distros (glibc 2.35+).
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      QT_VERSION: "6.8.3"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Take test data from this workflow's commit if the tag predates it
+        run: |
+          if [ ! -d tests ]; then git checkout "$GITHUB_SHA" -- tests; fi
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build libfuse2 xvfb \
+            libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build
+          DESTDIR="$PWD/AppDir" cmake --install build
+
+      - name: Package AppImage
+        run: |
+          VERSION=$(sed -n 's/^project(EccLogViewer VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          test -n "$VERSION"
+          APPIMAGE="EccLogViewer-${VERSION}-x86_64.AppImage"
+
+          # Only the SQLite driver is used; the others need client libraries we don't ship.
+          find "$QT_ROOT_DIR/plugins/sqldrivers" -type f ! -name 'libqsqlite.so' -delete
+
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
+
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export LINUXDEPLOY_OUTPUT_VERSION="$VERSION"
+          export LDAI_OUTPUT="$APPIMAGE" OUTPUT="$APPIMAGE"
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt --output appimage
+
+          test -s "$APPIMAGE"
+          echo "APPIMAGE=$APPIMAGE" >> "$GITHUB_ENV"
+
+      - name: Smoke test
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          python3 tests/make_sample_rasdaemon_db.py sample.db
+
+          ./"$APPIMAGE" --csv db.csv --file sample.db
+          rows=$(tail -n +2 db.csv | wc -l); echo "rasdaemon memory rows: $rows"; test "$rows" -eq 121
+          ./"$APPIMAGE" --csv all.csv --all --file sample.db
+          rows=$(tail -n +2 all.csv | wc -l); echo "rasdaemon all rows: $rows"; test "$rows" -eq 122
+
+          ./"$APPIMAGE" --csv kern.csv --file tests/sample-kernel.log
+          rows=$(tail -n +2 kern.csv | wc -l); echo "kernel log rows: $rows"; test "$rows" -eq 5
+
+          # The runner has no EDAC driver or rasdaemon: the live source must still work.
+          ./"$APPIMAGE" --csv live.csv
+
+          # Start the GUI under a virtual X server and save a screenshot.
+          xvfb-run -a -s "-screen 0 1280x900x24" ./"$APPIMAGE" --file sample.db --screenshot screenshot.png
+          test -s screenshot.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EccLogViewer-AppImage
+          path: |
+            ${{ env.APPIMAGE }}
+            screenshot.png
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$APPIMAGE" --clobber
